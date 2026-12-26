@@ -1,0 +1,10 @@
+{
+  "target": {"uniprot_id": "P00533"},
+  "seed": 42,
+  "candidates": [
+    {"id": "a", "smiles": "CCO"},
+    {"id": "b", "smiles": "OCC"},
+    {"id": "c", "smiles": "C1CC"},
+    {"id": "d", "smiles": "c1ccccc1"}
+  ]
+}

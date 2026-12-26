@@ -1,0 +1,19 @@
+plan
+
+# Python environments, caches, and builds
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.py[cod]
+*.egg-info/
+dist/
+
+# Local configuration and generated workbench files
+.env
+.env.*
+!.env.example
+/data/
+/weights/
+/runs/
