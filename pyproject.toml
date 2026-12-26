@@ -26,6 +26,7 @@ cpu = [
 ]
 dock = ["vina>=1.2.7", "meeko>=0.6", "gemmi>=0.7"]
 research = ["torch>=2.5"]
+telemetry = ["opentelemetry-sdk>=1.30", "opentelemetry-exporter-otlp-proto-http>=1.30"]
 
 [dependency-groups]
 release = ["playwright>=1.50"]
@@ -69,3 +70,11 @@ strict = true
 [[tool.mypy.overrides]]
 module = ["rdkit", "rdkit.*", "Bio.*", "posebusters.*", "vina.*", "meeko.*", "torch.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["opentelemetry.exporter.*", "opentelemetry.sdk.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["workbench.protein_folding.modeling_primitives.*"]
+disallow_subclassing_any = false

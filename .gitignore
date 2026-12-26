@@ -17,3 +17,5 @@ dist/
 /data/
 /weights/
 /runs/
+/worker.json
+/evals/fixtures/*-replay.json

@@ -92,3 +92,77 @@ references and checksums. The bundled [3Dmol.js](https://3dmol.org/) 2.5.3 build
 third-party notices in `src/workbench/ui/static/`. Provider and weight terms apply to optional external installations.
 
 See the [implementation plan](plan/agentic-drug-discovery-spec-and-implementation-plan.md) for contracts and milestone scope.
+
+## Optional providers and research
+
+### Live data and design
+
+The live AlphaFold DB adapter resolves versioned artifact URLs from metadata. Omit `--live` to retrieve the same prediction from the verified local cache.
+
+```bash
+uv run --no-sync python -m workbench.extensions fetch-structure P00533 --cache data/afdb --live
+uv run --no-sync python -m workbench.extensions fetch-structure P00533 --cache data/afdb
+uv run --no-sync python -m workbench.extensions propose --input evals/fixtures/egfr_run.json \
+  --out evals/fixtures/egfr-replay.json --limit 5
+uv run --no-sync workbench supervise --input evals/fixtures/egfr-replay.json --out runs/analog
+```
+
+The proposal command accepts an optional OpenAI-compatible chat-completions HTTPS URL through `--endpoint` and a model identifier
+through `--model`. Supply the key as `WORKBENCH_LLM_KEY`. The adapter sends the target accession and seed molecules to that endpoint.
+It checks the response with RDKit and writes a local request for offline replay through the same validation and ranking gates.
+For redacted telemetry, install `--extra telemetry`, configure an OTLP HTTP endpoint and credentials through the standard
+`OTEL_EXPORTER_OTLP_*` variables, then pass `--trace-otlp` to the live proposal command. This supports an OTLP collector or
+a compatible Langfuse ingestion endpoint. Exported proposal spans carry request status and counts. Offline runs use local JSONL.
+
+To search actual retrosynthetic routes, install AiZynthFinder in a compatible local environment and provide reviewed model,
+stock and policy files. Run `python -m workbench.extensions route 'CCO' --config planner.yml --stock STOCK --policy POLICY`.
+The command records the planner version, selected stocks and policies, and configuration digest.
+
+### Folding workers
+
+The optional Linux worker supports Boltz-2, OpenFold3 and an explicit academic AlphaFold 3 adapter through provider-native inputs.
+For each installed provider, set the executable and any prefix arguments, provider version, checkpoint digest, license reference,
+and any trusted provider-specific flags. This is an operator configuration file. Job clients supply only a sequence, ligand and seed.
+
+```json
+{
+  "providers": {
+    "boltz2": {
+      "executable": "boltz",
+      "version": "your-installed-version",
+      "weight_sha256": "replace-with-the-reviewed-checkpoint-sha256",
+      "license_ref": "replace-with-the-review-reference",
+      "flags": ["--checkpoint", "/weights/boltz2_conf.ckpt"],
+      "weights_path": "/weights/boltz2_conf.ckpt"
+    }
+  }
+}
+```
+
+For Boltz-2, stage both the structure and affinity checkpoints and use the corresponding flags for the installed release.
+For OpenFold3, use `run_openfold` and provision its checkpoint and chemistry assets. For AF3, configure the Python executable with
+`run_alphafold.py` as a prefix argument and supply the model directory. Enable `allow_academic` only for authorized non-commercial
+AF3 use. Review terms for each combination of code, weights and model assets before distribution.
+See the provider input and runtime documentation for [Boltz-2](https://github.com/jwohlwend/boltz/blob/main/docs/prediction.md),
+[OpenFold3](https://openfold-3.readthedocs.io/en/latest/inference.html) and
+[AlphaFold 3](https://github.com/google-deepmind/alphafold3/blob/main/docs/input.md).
+
+```bash
+uv run --no-sync python -m workbench.folding_jobs.server --config worker.json --spool runs/folding-jobs
+```
+
+Submit JSON such as `{"backend":"boltz2","request":{"sequence":"AAA","ligand_smiles":"CCO","seed":42}}` to `POST /jobs`.
+Poll `GET /jobs/{id}` or cancel with `DELETE /jobs/{id}`. The worker keeps durable terminal state and verifies artifacts
+before serving an accepted CIF through `GET /jobs/{id}/structure`. The result endpoint retains confidence and affinity metadata.
+A restart marks incomplete jobs as interrupted. The queue limits pending jobs and simultaneous inference. Each job reports
+elapsed time and sampled device-wide GPU memory when available. Tune sequence length, concurrency and timeouts against the deployed model.
+
+An isolated GPU Compose profile is available in `docker-compose.gpu.yml`. Provide an image containing this Python package and the
+selected vendor runtime as `WORKBENCH_GPU_IMAGE`, along with a worker configuration containing a `bearer_token` and a reviewed
+local weight mount. Run `docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile gpu up folding`.
+For MCP co-fold submissions, start MCP with `--folding-url` and `--folding-sequence` and set `WORKBENCH_FOLDING_TOKEN`
+when the worker uses authentication.
+
+The bundled conformance tests use a stand-in executable for job lifecycle and provider formats. Native GPU inference requires the
+selected runtime, checkpoints and vendor assets. Run a native smoke job before deploying each configured provider. The CPU image
+runs independently of those assets. Install `--extra research` to exercise the PyTorch shape, mask and gradient tests.

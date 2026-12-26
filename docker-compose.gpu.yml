@@ -1,0 +1,12 @@
+services:
+  folding:
+    profiles: ["gpu"]
+    image: ${WORKBENCH_GPU_IMAGE:-workbench-folding:local}
+    command: ["python", "-m", "workbench.folding_jobs.server", "--config", "/configuration/worker.json", "--spool", "/jobs", "--host", "0.0.0.0"]
+    gpus: all
+    ports:
+      - "127.0.0.1:${WORKBENCH_GPU_PORT:-8001}:8001"
+    volumes:
+      - ${WORKBENCH_GPU_CONFIG:-./worker.json}:/configuration/worker.json:ro
+      - ${WORKBENCH_GPU_WEIGHTS:-./weights}:/weights:ro
+      - ${WORKBENCH_GPU_JOBS:-./runs/folding-jobs}:/jobs
