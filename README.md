@@ -91,8 +91,6 @@ The repository code is MIT. The [EGFR fixture provenance](evals/fixtures/egfr/PR
 references and checksums. The bundled [3Dmol.js](https://3dmol.org/) 2.5.3 build is BSD-3-Clause and ships with upstream and
 third-party notices in `src/workbench/ui/static/`. Provider and weight terms apply to optional external installations.
 
-See the [implementation plan](plan/agentic-drug-discovery-spec-and-implementation-plan.md) for contracts and milestone scope.
-
 ## Optional providers and research
 
 ### Live data and design
