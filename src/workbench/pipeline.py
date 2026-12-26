@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter_ns
+from typing import Protocol
 from uuid import uuid4
 
 from rdkit import rdBase
@@ -141,20 +142,39 @@ def evaluate(
     return build_dossier(request.target, config, outcomes), trace
 
 
+class RunExtension(Protocol):
+    versions: dict[str, str]
+    asset_hashes: dict[str, str]
+    limits: dict[str, int | float]
+
+    def enrich(
+        self, dossier: Dossier, request: RunRequest, staging: Path, trace: list[TraceEvent],
+    ) -> None: ...
+
+
 def run(
     request: RunRequest,
     providers: ChemistryProviders,
     output_dir: Path,
     *,
     raw_input: bytes | None = None,
+    extension: RunExtension | None = None,
 ) -> RunManifest:
     started = datetime.now(UTC)
     if raw_input is not None and RunRequest.model_validate_json(raw_input) != request:
         raise ValueError("raw input does not match run request")
 
-    config = RunConfig(seed=request.seed)
+    if request.cpu is not None and extension is None:
+        raise ValueError("CPU stage selection requires a configured workbench")
+    config = RunConfig(
+        seed=request.seed, cpu=request.cpu,
+        supervisor_limits=extension.limits if extension else {},
+    )
     with stage_run(output_dir) as staging:
         dossier, trace = evaluate(request, config, providers)
+        if extension is not None:
+            extension.enrich(dossier, request, staging, trace)
+            config.ranking_policy = dossier.ranking_policy
         (staging / "input.json").write_bytes(
             json_bytes(request) if raw_input is None else raw_input
         )
@@ -173,7 +193,8 @@ def run(
             code_revision=revision,
             dependency_lock_sha256=lock_hash,
             seeds={"request": request.seed},
-            provider_versions={providers.name: providers.version},
+            provider_versions={providers.name: providers.version, **(extension.versions if extension else {})},
+            input_asset_hashes=extension.asset_hashes if extension else {},
             artifacts=artifacts,
         )
         (staging / "manifest.json").write_bytes(json_bytes(manifest))

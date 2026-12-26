@@ -20,3 +20,21 @@ def build_dossier(
         missing_evidence=["target_structure", "potency", "admet", "docking", "retrosynthesis"],
         limitations=["QED measures drug-likeness. This ranking provides no target activity evidence."],
     )
+
+
+def pareto_rank(scores: dict[str, tuple[float, float, float]]) -> list[list[str]]:
+    """Return Pareto fronts over three objectives that are all maximized."""
+    remaining = set(scores)
+    fronts = []
+    while remaining:
+        front = [
+            key for key in sorted(remaining)
+            if not any(
+                scores[other] != scores[key]
+                and all(a >= b for a, b in zip(scores[other], scores[key], strict=True))
+                for other in remaining
+            )
+        ]
+        fronts.append(front)
+        remaining.difference_update(front)
+    return fronts

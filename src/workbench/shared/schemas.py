@@ -4,6 +4,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    JsonValue,
     StringConstraints,
     field_validator,
     model_validator,
@@ -34,6 +35,40 @@ class TargetSpec(Contract):
     uniprot_id: Accession
 
 
+class Residue(Contract):
+    chain: str
+    position: int
+    insertion: str = ""
+
+
+CpuStage = Literal["structure", "qsar", "docking", "retrosynthesis"]
+
+
+class CpuOptions(Contract):
+    bundle: str
+    stages: Annotated[list[CpuStage], Field(min_length=1)]
+    required: list[CpuStage] = Field(default_factory=list)
+    pocket: list[Residue] = Field(default_factory=list)
+    model_sha256: Sha256 | None = None
+    docking_mode: Literal["fixture", "vina"] = "fixture"
+    poses: dict[str, str] = Field(default_factory=dict)
+    box_center: list[float] = Field(default_factory=list)
+    box_size: list[float] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_options(self) -> Self:
+        if len(self.stages) != len(set(self.stages)):
+            raise ValueError("stage selection must be unique")
+        if not set(self.required) <= set(self.stages):
+            raise ValueError("required stages must be selected")
+        if "qsar" in self.stages and self.model_sha256 is None:
+            raise ValueError("QSAR requires a pinned model digest")
+        if "docking" in self.stages and self.docking_mode == "vina":
+            if len(self.box_center) != 3 or len(self.box_size) != 3 or min(self.box_size) <= 0:
+                raise ValueError("Vina requires an explicit center and positive box size")
+        return self
+
+
 class LigandCandidate(Contract):
     id: CandidateId
     smiles: str
@@ -51,6 +86,7 @@ class RunRequest(Contract):
     target: TargetSpec
     seed: int = 42
     candidates: Annotated[list[LigandCandidate], Field(min_length=1)]
+    cpu: CpuOptions | None = None
 
     @model_validator(mode="after")
     def check_unique_ids(self) -> Self:
@@ -97,13 +133,17 @@ class CandidateOutcome(Contract):
     validation: StageResult[MoleculeIdentity]
     descriptors: StageResult[DescriptorValues]
     ranking_exclusion: str | None = None
+    evidence: dict[str, StageResult[dict[str, JsonValue]]] = Field(default_factory=dict)
+    pareto_front: int | None = None
 
 
 class RunConfig(Contract):
     offline: Literal[True] = True
     seed: int
-    ranking_policy: Literal["descriptor_only"] = "descriptor_only"
+    ranking_policy: Literal["descriptor_only", "potency_pareto"] = "descriptor_only"
     ranking_version: Literal[1] = 1
+    cpu: CpuOptions | None = None
+    supervisor_limits: dict[str, int | float] = Field(default_factory=dict)
 
 
 class Dossier(Contract):
@@ -111,11 +151,13 @@ class Dossier(Contract):
     target: TargetSpec
     candidate_outcomes: list[CandidateOutcome]
     ranked_ids: list[CandidateId]
-    ranking_policy: Literal["descriptor_only"] = "descriptor_only"
+    ranking_policy: Literal["descriptor_only", "potency_pareto"] = "descriptor_only"
     ranking_version: Literal[1] = 1
     evidence_refs: list[str]
     missing_evidence: list[str]
     limitations: list[str]
+    target_evidence: dict[str, StageResult[dict[str, JsonValue]]] = Field(default_factory=dict)
+    stop_reason: str | None = None
 
 
 class Artifact(Contract):
@@ -135,3 +177,4 @@ class RunManifest(Contract):
     seeds: dict[str, int]
     provider_versions: dict[str, str]
     artifacts: dict[str, Artifact]
+    input_asset_hashes: dict[str, Sha256] = Field(default_factory=dict)

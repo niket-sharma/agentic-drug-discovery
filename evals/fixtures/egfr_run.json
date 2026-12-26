@@ -1,0 +1,22 @@
+{
+  "target": {"uniprot_id": "P00533"},
+  "seed": 42,
+  "cpu": {
+    "bundle": "egfr",
+    "stages": ["structure", "qsar", "docking", "retrosynthesis"],
+    "required": ["structure", "qsar", "docking"],
+    "pocket": [{"chain": "A", "position": 790}, {"chain": "A", "position": 793}],
+    "model_sha256": "3e2059c4b8855d08eac1a7e00faab9a5754d6a0bd6b0b7bd5377d6794eb44a5c",
+    "docking_mode": "fixture",
+    "box_center": [22.014, 0.253, 52.794],
+    "box_size": [20.0, 20.0, 20.0],
+    "poses": {"erlotinib": "erlotinib.sdf", "bad-pose": "clash.sdf"}
+  },
+  "candidates": [
+    {"id": "erlotinib", "smiles": "C#Cc1cccc(Nc2ncnc3cc(OCCOC)c(OCCOC)cc23)c1"},
+    {"id": "duplicate", "smiles": "C#Cc1cccc(Nc2ncnc3cc(OCCOC)c(OCCOC)cc23)c1"},
+    {"id": "invalid", "smiles": "C1CC"},
+    {"id": "out-of-domain", "smiles": "CCCC"},
+    {"id": "bad-pose", "smiles": "C#Cc1cccc(Nc2ncnc3cc(OCCOC)c(OCCO)cc23)c1"}
+  ]
+}

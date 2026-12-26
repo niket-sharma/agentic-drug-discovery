@@ -1,0 +1,10 @@
+services:
+  viewer:
+    build: .
+    ports:
+      - "127.0.0.1:${WORKBENCH_PORT:-8000}:8000"
+    volumes:
+      - type: bind
+        source: ${WORKBENCH_RUNS_DIR:-./runs}
+        target: /runs
+        read_only: true
